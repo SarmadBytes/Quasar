@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
   <PropertyGroup>
-    <TargetFramework>net452</TargetFramework>
+    <TargetFramework>net472</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Client</AssemblyName>
     <UseWindowsForms>true</UseWindowsForms>
@@ -22,6 +22,13 @@
   </PropertyGroup>
   <PropertyGroup>
     <StartupObject>Quasar.Client.Program</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- Closed-workshop builds only. Public conference clients must leave this false. -->
+    <EnableRedModules Condition="'$(EnableRedModules)' == ''">false</EnableRedModules>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(EnableRedModules)' == 'true'">
+    <DefineConstants>$(DefineConstants);RED_MODULES</DefineConstants>
   </PropertyGroup>
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -68,4 +75,5 @@
       <Version>2.4.6</Version>
     </PackageReference>
   </ItemGroup>
+  <Import Project="ILRepack.targets" />
 </Project>

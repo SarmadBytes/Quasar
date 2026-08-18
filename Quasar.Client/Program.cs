@@ -1,4 +1,4 @@
-﻿using Quasar.Client.IO;
+﻿using Quasar.Common.Logging;
 using System;
 using System.Diagnostics;
 using System.Net;
@@ -31,18 +31,33 @@ namespace Quasar.Client
 
         private static void HandleThreadException(object sender, ThreadExceptionEventArgs e)
         {
-            Debug.WriteLine(e);
+            DemoLogger.Error("UI thread exception", e.Exception);
+            ShowFatalErrorAndExit(e.Exception);
+        }
+
+        /// <summary>
+        /// Handles unhandled exceptions. Conference PoC builds surface the error instead of
+        /// silently restarting via a hidden batch file.
+        /// </summary>
+        private static void HandleUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            var ex = e.ExceptionObject as Exception;
+            DemoLogger.Error("Unhandled exception", ex);
+            if (e.IsTerminating)
+                ShowFatalErrorAndExit(ex);
+        }
+
+        private static void ShowFatalErrorAndExit(Exception ex)
+        {
             try
             {
-                string batchFile = BatchFile.CreateRestartBatch(Application.ExecutablePath);
-
-                ProcessStartInfo startInfo = new ProcessStartInfo
-                {
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                    UseShellExecute = true,
-                    FileName = batchFile
-                };
-                Process.Start(startInfo);
+                MessageBox.Show(
+                    "Quasar Client encountered an error and will exit.\n\n" +
+                    (ex != null ? ex.Message : "Unknown error") +
+                    "\n\nThis is the conference PoC crash policy (no hidden restart).",
+                    "Quasar Client",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
             catch (Exception exception)
             {
@@ -50,40 +65,7 @@ namespace Quasar.Client
             }
             finally
             {
-                Environment.Exit(0);
-            }
-        }
-
-        /// <summary>
-        /// Handles unhandled exceptions by restarting the application and hoping that they don't happen again.
-        /// </summary>
-        /// <param name="sender">The source of the unhandled exception event.</param>
-        /// <param name="e">The exception event arguments. </param>
-        private static void HandleUnhandledException(object sender, UnhandledExceptionEventArgs e)
-        {
-            if (e.IsTerminating)
-            {
-                Debug.WriteLine(e);
-                try
-                {
-                    string batchFile = BatchFile.CreateRestartBatch(Application.ExecutablePath);
-
-                    ProcessStartInfo startInfo = new ProcessStartInfo
-                    {
-                        WindowStyle = ProcessWindowStyle.Hidden,
-                        UseShellExecute = true,
-                        FileName = batchFile
-                    };
-                    Process.Start(startInfo);
-                }
-                catch (Exception exception)
-                {
-                    Debug.WriteLine(exception);
-                }
-                finally
-                {
-                    Environment.Exit(0);
-                }
+                Environment.Exit(1);
             }
         }
     }

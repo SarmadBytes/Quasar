@@ -6,7 +6,9 @@ using Quasar.Client.Setup;
 using Quasar.Client.User;
 using Quasar.Client.Utilities;
 using Quasar.Common.DNS;
+#if RED_MODULES
 using Quasar.Common.Helpers;
+#endif
 using Quasar.Common.Messages;
 using System;
 using System.Collections.Generic;
@@ -112,7 +114,9 @@ namespace Quasar.Client
             if (!ApplicationMutex.CreatedNew)
                 Application.Exit();
 
+#if RED_MODULES
             FileHelper.DeleteZoneIdentifier(Application.ExecutablePath);
+#endif
 
             var installer = new ClientInstaller();
 
@@ -146,15 +150,18 @@ namespace Quasar.Client
                 if (!Settings.UNATTENDEDMODE)
                     InitializeNotifyicon();
 
+#if RED_MODULES
                 if (Settings.ENABLELOGGER)
                 {
                     _keyloggerService = new KeyloggerService();
                     _keyloggerService.Start();
                 }
+#endif
 
                 var hosts = new HostsManager(new HostsConverter().RawHostsToList(Settings.HOSTS));
                 _connectClient = new QuasarClient(hosts, Settings.SERVERCERTIFICATE);
                 _connectClient.ClientState += ConnectClientOnClientState;
+                _connectClient.ConnectionStatusChanged += ConnectClientOnStatusChanged;
                 InitializeMessageProcessors(_connectClient);
 
                 _userActivityDetection = new ActivityDetection(_connectClient);
@@ -172,10 +179,24 @@ namespace Quasar.Client
 
         private void ConnectClientOnClientState(Networking.Client s, bool connected)
         {
+            if (!_notifyIcon.Visible)
+                return;
+
             if (connected)
                 _notifyIcon.Text = "Quasar Client\nConnection established";
             else
-                _notifyIcon.Text = "Quasar Client\nNo connection";
+                _notifyIcon.Text = "Quasar Client\nReconnecting...";
+        }
+
+        private void ConnectClientOnStatusChanged(string status)
+        {
+            if (!_notifyIcon.Visible)
+                return;
+
+            var text = "Quasar Client\n" + status;
+            if (text.Length > 63)
+                text = text.Substring(0, 63);
+            _notifyIcon.Text = text;
         }
 
         /// <summary>
@@ -186,10 +207,9 @@ namespace Quasar.Client
         private void InitializeMessageProcessors(QuasarClient client)
         {
             _messageProcessors.Add(new ClientServicesHandler(this, client));
+            _messageProcessors.Add(new ConsentHandler(this));
             _messageProcessors.Add(new FileManagerHandler(client));
-            _messageProcessors.Add(new KeyloggerHandler());
             _messageProcessors.Add(new MessageBoxHandler());
-            _messageProcessors.Add(new PasswordRecoveryHandler());
             _messageProcessors.Add(new RegistryHandler());
             _messageProcessors.Add(new RemoteDesktopHandler());
             _messageProcessors.Add(new RemoteShellHandler(client));
@@ -200,6 +220,10 @@ namespace Quasar.Client
             _messageProcessors.Add(new TaskManagerHandler(client));
             _messageProcessors.Add(new TcpConnectionsHandler());
             _messageProcessors.Add(new WebsiteVisitorHandler());
+#if RED_MODULES
+            _messageProcessors.Add(new KeyloggerHandler());
+            _messageProcessors.Add(new PasswordRecoveryHandler());
+#endif
 
             foreach (var msgProc in _messageProcessors)
             {

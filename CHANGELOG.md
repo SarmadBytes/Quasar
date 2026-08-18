@@ -1,5 +1,15 @@
 # Quasar Changelog
 
+## Conference PoC modernization (this fork)
+
+* Documented authorized conference/lab use; attended-by-default; consent for desktop/shell/files
+* Builder **Conference PoC preset**; closed-workshop modules gated behind `EnableRedModules`
+* Retarget **.NET Framework 4.7.2**; GitHub Actions CI; `.editorconfig`
+* Stable protobuf `TypeRegistry` map; protocol and conference docs
+* Demo logging instead of silent networking catches; reconnect tray status; visible client crash policy
+* PKCS#12 password (DPAPI-stored); optional listener bind address; `*.p12` gitignored
+* Tests for framing, handshake id rules, file-split offsets, settings AES roundtrip
+
 ## Quasar v1.4.0 [05.06.2020]
 * **Changed target framework to .NET Framework 4.5.2**
 * **Changed license to MIT**

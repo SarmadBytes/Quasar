@@ -1,5 +1,6 @@
 ﻿using Quasar.Client.ReverseProxy;
 using Quasar.Common.Extensions;
+using Quasar.Common.Logging;
 using Quasar.Common.Messages;
 using Quasar.Common.Messages.ReverseProxy;
 using Quasar.Common.Networking;
@@ -141,12 +142,12 @@ namespace Quasar.Client.Networking
         /// <summary>
         /// The header size in bytes.
         /// </summary>
-        public int HEADER_SIZE { get { return 4; } } // 4B
+        public int HEADER_SIZE { get { return ProtocolConstants.HeaderSize; } }
 
         /// <summary>
         /// The maximum size of a message in bytes.
         /// </summary>
-        public int MAX_MESSAGE_SIZE { get { return (1024 * 1024) * 5; } } // 5MB
+        public int MAX_MESSAGE_SIZE { get { return ProtocolConstants.MaxMessageSize; } }
 
         /// <summary>
         /// Returns an array containing all of the proxy clients of this client.
@@ -252,7 +253,7 @@ namespace Quasar.Client.Networking
         {
             _serverCertificate = serverCertificate;
             _readBuffer = new byte[BUFFER_SIZE];
-            TypeRegistry.AddTypesToSerializer(typeof(IMessage), TypeRegistry.GetPacketTypes(typeof(IMessage)).ToArray());
+            TypeRegistry.RegisterKnownTypes();
         }
 
         /// <summary>
@@ -286,6 +287,7 @@ namespace Quasar.Client.Networking
             catch (Exception ex)
             {
                 handle?.Dispose();
+                DemoLogger.Error("Connect failed", ex);
                 OnClientFail(ex);
             }
         }
@@ -330,8 +332,9 @@ namespace Quasar.Client.Networking
             {
                 return;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                DemoLogger.Warn("Receive ended unexpectedly", ex);
                 Disconnect();
                 return;
             }
@@ -416,15 +419,16 @@ namespace Quasar.Client.Networking
 
                                         _payloadLen = BitConverter.ToInt32(_payloadBuffer, _readOffset);
 
-                                        if (_payloadLen <= 0 || _payloadLen > MAX_MESSAGE_SIZE)
-                                            throw new Exception("invalid header");
+                                        if (!ProtocolConstants.IsValidPayloadLength(_payloadLen))
+                                            throw new Exception("invalid header length " + _payloadLen);
 
                                         // try to re-use old payload buffers which fit
                                         if (_payloadBuffer.Length <= _payloadLen + HEADER_SIZE)
                                             Array.Resize(ref _payloadBuffer, _payloadLen + HEADER_SIZE);
                                     }
-                                    catch (Exception)
+                                    catch (Exception ex)
                                     {
+                                        DemoLogger.Warn("Invalid or oversized message header; disconnecting", ex);
                                         process = false;
                                         Disconnect();
                                         break;
@@ -442,8 +446,9 @@ namespace Quasar.Client.Networking
                                     {
                                         Array.Copy(readBuffer, _readOffset, _payloadBuffer, _writeOffset, _readableDataLen);
                                     }
-                                    catch (Exception)
+                                    catch (Exception ex)
                                     {
+                                        DemoLogger.Warn("Failed to copy partial message header", ex);
                                         process = false;
                                         Disconnect();
                                         break;
@@ -465,8 +470,9 @@ namespace Quasar.Client.Networking
                                 {
                                     Array.Copy(readBuffer, _readOffset, _payloadBuffer, _writeOffset, length);
                                 }
-                                catch (Exception)
+                                catch (Exception ex)
                                 {
+                                    DemoLogger.Warn("Failed to copy message payload", ex);
                                     process = false;
                                     Disconnect();
                                     break;
@@ -488,8 +494,9 @@ namespace Quasar.Client.Networking
                                             OnClientRead(message, _payloadBuffer.Length);
                                         }
                                     }
-                                    catch (Exception)
+                                    catch (Exception ex)
                                     {
+                                        DemoLogger.Warn("Failed to deserialize message", ex);
                                         process = false;
                                         Disconnect();
                                         break;
@@ -564,8 +571,9 @@ namespace Quasar.Client.Networking
                     OnClientWrite(message, pw.WriteMessage(message));
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                DemoLogger.Warn("Send failed", ex);
                 Disconnect();
                 SendCleanup(true);
             }
@@ -643,8 +651,9 @@ namespace Quasar.Client.Networking
                             foreach (ReverseProxyClient proxy in _proxyClients)
                                 proxy.Disconnect();
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
+                            DemoLogger.Warn("Error disconnecting proxy clients", ex);
                         }
                     }
                 }

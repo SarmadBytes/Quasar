@@ -1,4 +1,5 @@
 ﻿using Quasar.Common.Enums;
+using Quasar.Common.Logging;
 using Quasar.Common.Messages;
 using Quasar.Server.Extensions;
 using Quasar.Server.Messages;
@@ -92,7 +93,18 @@ namespace Quasar.Server.Forms
                     { }
                 }
             }
-            serverCertificate = new X509Certificate2(Settings.CertificatePath);
+            try
+            {
+                serverCertificate = new X509Certificate2(Settings.CertificatePath, Settings.CertificatePassword);
+            }
+            catch (Exception ex)
+            {
+                DemoLogger.Error("Failed to load quasar.p12", ex);
+                MessageBox.Show(this,
+                    "Could not load quasar.p12. Check the PKCS#12 password and that the file exists.\n\n" + ex.Message,
+                    "Certificate error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                throw;
+            }
 #endif
             /*var str = Convert.ToBase64String(serverCertificate.Export(X509ContentType.Cert));
 
@@ -116,7 +128,7 @@ namespace Quasar.Server.Forms
         {
             try
             {
-                ListenServer.Listen(Settings.ListenPort, Settings.IPv6Support, Settings.UseUPnP);
+                ListenServer.Listen(Settings.ListenPort, Settings.IPv6Support, Settings.UseUPnP, Settings.ListenAddress);
             }
             catch (SocketException ex)
             {
@@ -151,6 +163,13 @@ namespace Quasar.Server.Forms
 
         private void FrmMain_Load(object sender, EventArgs e)
         {
+            MessageBox.Show(this,
+                "Quasar Conference PoC is for authorized lab and conference use only.\n\n" +
+                "Do not connect to machines you do not own.\nSee docs/CONFERENCE_USE.md.",
+                "Authorized use only",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+
             InitializeServer();
             AutostartListening();
         }
@@ -176,7 +195,10 @@ namespace Quasar.Server.Forms
                 {
                     if (!listening)
                         lstClients.Items.Clear();
-                    listenToolStripStatusLabel.Text = listening ? string.Format("Listening on port {0}.", port) : "Not listening.";
+                    listenToolStripStatusLabel.Text = listening
+                        ? string.Format("Listening on {0} port {1}.",
+                            string.IsNullOrWhiteSpace(Settings.ListenAddress) ? "*" : Settings.ListenAddress, port)
+                        : "Not listening.";
                 });
                 UpdateWindowTitle();
             }
@@ -521,10 +543,51 @@ namespace Quasar.Server.Forms
         {
             foreach (Client c in GetSelectedClients())
             {
+                if (!EnsureConsent(c, ConsentFeature.FileManager))
+                    continue;
                 FrmFileManager frmFm = FrmFileManager.CreateNewOrGetExisting(c);
                 frmFm.Show();
                 frmFm.Focus();
             }
+        }
+
+        private bool EnsureConsent(Client client, ConsentFeature feature)
+        {
+            try
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                if (!ConsentCoordinator.Request(client, feature, TimeSpan.FromSeconds(60)))
+                {
+                    MessageBox.Show(this,
+                        "The lab client denied or did not answer consent for " + feature + ".",
+                        "Consent required",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DemoLogger.Error("Consent request failed", ex);
+                MessageBox.Show(this, "Could not complete the consent request.\n" + ex.Message,
+                    "Consent error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+            finally
+            {
+                Cursor.Current = Cursors.Default;
+            }
+        }
+
+        private bool ConfirmClosedWorkshopModule(string name)
+        {
+            return MessageBox.Show(this,
+                name + " is a closed-workshop module. Public conference clients do not include it.\n\n" +
+                "Open the UI anyway (only works if the client was built with EnableRedModules=true)?",
+                "Closed-workshop module",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning) == DialogResult.Yes;
         }
 
         private void startupManagerToolStripMenuItem_Click(object sender, EventArgs e)
@@ -551,6 +614,8 @@ namespace Quasar.Server.Forms
         {
             foreach (Client c in GetSelectedClients())
             {
+                if (!EnsureConsent(c, ConsentFeature.RemoteShell))
+                    continue;
                 FrmRemoteShell frmRs = FrmRemoteShell.CreateNewOrGetExisting(c);
                 frmRs.Show();
                 frmRs.Focus();
@@ -642,6 +707,8 @@ namespace Quasar.Server.Forms
         {
             foreach (Client c in GetSelectedClients())
             {
+                if (!EnsureConsent(c, ConsentFeature.RemoteDesktop))
+                    continue;
                 var frmRd = FrmRemoteDesktop.CreateNewOrGetExisting(c);
                 frmRd.Show();
                 frmRd.Focus();
@@ -651,7 +718,7 @@ namespace Quasar.Server.Forms
         private void passwordRecoveryToolStripMenuItem_Click(object sender, EventArgs e)
         {
             Client[] clients = GetSelectedClients();
-            if (clients.Length > 0)
+            if (clients.Length > 0 && ConfirmClosedWorkshopModule("Password recovery"))
             {
                 FrmPasswordRecovery frmPass = new FrmPasswordRecovery(clients);
                 frmPass.Show();
@@ -660,7 +727,11 @@ namespace Quasar.Server.Forms
 
         private void keyloggerToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            foreach (Client c in GetSelectedClients())
+            var clients = GetSelectedClients();
+            if (clients.Length == 0 || !ConfirmClosedWorkshopModule("Keylogger"))
+                return;
+
+            foreach (Client c in clients)
             {
                 FrmKeylogger frmKl = FrmKeylogger.CreateNewOrGetExisting(c);
                 frmKl.Show();

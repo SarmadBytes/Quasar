@@ -1,4 +1,5 @@
-﻿using Quasar.Server.Networking;
+﻿using Quasar.Common.Logging;
+using Quasar.Server.Networking;
 using Quasar.Server.Utilities;
 using System;
 using System.Globalization;
@@ -27,6 +28,7 @@ namespace Quasar.Server.Forms
         {
             ncPort.Value = Settings.ListenPort;
             chkIPv6Support.Checked = Settings.IPv6Support;
+            txtListenAddress.Text = Settings.ListenAddress;
             chkAutoListen.Checked = Settings.AutoListen;
             chkPopup.Checked = Settings.ShowPopup;
             chkUseUpnp.Checked = Settings.UseUPnP;
@@ -61,7 +63,7 @@ namespace Quasar.Server.Forms
                 {
                     if(chkNoIPIntegration.Checked)
                         NoIpUpdater.Start();
-                    _listenServer.Listen(port, chkIPv6Support.Checked, chkUseUpnp.Checked);
+                    _listenServer.Listen(port, chkIPv6Support.Checked, chkUseUpnp.Checked, txtListenAddress.Text);
                     ToggleListenerSettings(false);
                 }
                 catch (SocketException ex)
@@ -76,8 +78,9 @@ namespace Quasar.Server.Forms
                     }
                     _listenServer.Disconnect();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    DemoLogger.Error("Unexpected listen error", ex);
                     _listenServer.Disconnect();
                 }
             }
@@ -100,6 +103,7 @@ namespace Quasar.Server.Forms
             }
 
             Settings.ListenPort = port;
+            Settings.ListenAddress = txtListenAddress.Text.Trim();
             Settings.IPv6Support = chkIPv6Support.Checked;
             Settings.AutoListen = chkAutoListen.Checked;
             Settings.ShowPopup = chkPopup.Checked;

@@ -1,4 +1,5 @@
 ﻿using Quasar.Common.Extensions;
+using Quasar.Common.Logging;
 using Quasar.Common.Messages;
 using System;
 using System.Collections.Generic;
@@ -216,7 +217,7 @@ namespace Quasar.Server.Networking
         protected Server(X509Certificate2 serverCertificate)
         {
             ServerCertificate = serverCertificate;
-            TypeRegistry.AddTypesToSerializer(typeof(IMessage), TypeRegistry.GetPacketTypes(typeof(IMessage)).ToArray());
+            TypeRegistry.RegisterKnownTypes();
         }
 
         /// <summary>
@@ -225,7 +226,8 @@ namespace Quasar.Server.Networking
         /// <param name="port">Port to listen for clients on.</param>
         /// <param name="ipv6">If set to true, use a dual-stack socket to allow IPv4/6 connections. Otherwise use IPv4-only socket.</param>
         /// <param name="enableUPnP">Enables the automatic UPnP port forwarding.</param>
-        public void Listen(ushort port, bool ipv6, bool enableUPnP)
+        /// <param name="listenAddress">Optional bind address. Empty or null binds all interfaces.</param>
+        public void Listen(ushort port, bool ipv6, bool enableUPnP, string listenAddress = null)
         {
             if (Listening) return;
             this.Port = port;
@@ -236,19 +238,28 @@ namespace Quasar.Server.Networking
                 _UPnPService.CreatePortMapAsync(port);
             }
 
-            if (Socket.OSSupportsIPv6 && ipv6)
+            IPAddress bindAddress = IPAddress.Any;
+            if (!string.IsNullOrWhiteSpace(listenAddress))
+            {
+                if (!IPAddress.TryParse(listenAddress.Trim(), out bindAddress))
+                    throw new ArgumentException("Invalid listen address: " + listenAddress, nameof(listenAddress));
+            }
+
+            if (Socket.OSSupportsIPv6 && ipv6 && (bindAddress.Equals(IPAddress.Any) || bindAddress.AddressFamily == AddressFamily.InterNetworkV6))
             {
                 _handle = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp);
                 _handle.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.IPv6Only, 0);
-                _handle.Bind(new IPEndPoint(IPAddress.IPv6Any, port));
+                var endpointAddress = bindAddress.Equals(IPAddress.Any) ? IPAddress.IPv6Any : bindAddress;
+                _handle.Bind(new IPEndPoint(endpointAddress, port));
             }
             else
             {
-                _handle = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-                _handle.Bind(new IPEndPoint(IPAddress.Any, port));
+                _handle = new Socket(bindAddress.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                _handle.Bind(new IPEndPoint(bindAddress, port));
             }
             _handle.Listen(1000);
 
+            DemoLogger.Info("Listening on " + _handle.LocalEndPoint);
             OnServerState(true);
 
             _item = new SocketAsyncEventArgs();
@@ -282,8 +293,9 @@ namespace Quasar.Server.Networking
                                 sslStream.BeginAuthenticateAsServer(ServerCertificate, false, SslProtocols.Tls12, false, EndAuthenticateClient,
                                     new PendingClient {Stream = sslStream, EndPoint = (IPEndPoint) clientSocket.RemoteEndPoint});
                             }
-                            catch (Exception)
+                            catch (Exception ex)
                             {
+                                DemoLogger.Warn("Failed to start TLS for accepted client", ex);
                                 sslStream?.Close();
                             }
                             break;
@@ -299,8 +311,9 @@ namespace Quasar.Server.Networking
             catch (ObjectDisposedException)
             {
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                DemoLogger.Error("Accept loop failed", ex);
                 Disconnect();
             }
         }
@@ -326,8 +339,9 @@ namespace Quasar.Server.Networking
                 AddClient(client);
                 OnClientState(client, true);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                DemoLogger.Warn("TLS authenticate-as-server failed", ex);
                 con.Stream.Close();
             }
         }
@@ -405,8 +419,9 @@ namespace Quasar.Server.Networking
                         _clients[0].ClientWrite -= OnClientWrite;
                         _clients.RemoveAt(0);
                     }
-                    catch
+                    catch (Exception ex)
                     {
+                        DemoLogger.Warn("Error while disconnecting a client during server shutdown", ex);
                     }
                 }
             }

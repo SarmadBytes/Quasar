@@ -43,10 +43,22 @@ namespace Quasar.Server.Forms
                     {
                         SetCertificate(new X509Certificate2(ofd.FileName, "", X509KeyStorageFlags.Exportable));
                     }
-                    catch (Exception ex)
+                    catch
                     {
-                        MessageBox.Show(this, $"Error importing the certificate:\n{ex.Message}", "Save error",
-                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        string password;
+                        if (!PasswordPrompt.TryGet(this, "PKCS#12 password",
+                            "Enter the password for this certificate file.", out password))
+                            return;
+                        try
+                        {
+                            SetCertificate(new X509Certificate2(ofd.FileName, password, X509KeyStorageFlags.Exportable));
+                            Settings.CertificatePassword = password;
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show(this, $"Error importing the certificate:\n{ex.Message}", "Save error",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
                     }
                 }
             }
@@ -62,7 +74,14 @@ namespace Quasar.Server.Forms
                 if (!_certificate.HasPrivateKey)
                     throw new ArgumentException();
 
-                File.WriteAllBytes(Settings.CertificatePath, _certificate.Export(X509ContentType.Pkcs12));
+                string password;
+                if (!PasswordPrompt.TryGet(this, "Protect quasar.p12",
+                    "Enter a PKCS#12 password. Empty passwords are not allowed for conference PoC builds.",
+                    out password))
+                    return;
+
+                File.WriteAllBytes(Settings.CertificatePath, _certificate.Export(X509ContentType.Pkcs12, password));
+                Settings.CertificatePassword = password;
 
                 MessageBox.Show(this,
                     "Please backup the certificate now. Loss of the certificate results in loosing all clients!",

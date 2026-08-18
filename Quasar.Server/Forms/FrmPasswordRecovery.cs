@@ -54,7 +54,8 @@ namespace Quasar.Server.Forms
         /// </summary>
         private void RegisterMessageHandler()
         {
-            //_connectClient.ClientState += ClientDisconnected;
+            foreach (var client in _clients)
+                client.ClientState += ClientDisconnected;
             _recoveryHandler.AccountsRecovered += AddPasswords;
             MessageHandler.Register(_recoveryHandler);
         }
@@ -66,21 +67,33 @@ namespace Quasar.Server.Forms
         {
             MessageHandler.Unregister(_recoveryHandler);
             _recoveryHandler.AccountsRecovered -= AddPasswords;
-            //_connectClient.ClientState -= ClientDisconnected;
+            foreach (var client in _clients)
+                client.ClientState -= ClientDisconnected;
         }
 
         /// <summary>
         /// Called whenever a client disconnects.
         /// </summary>
-        /// <param name="client">The client which disconnected.</param>
-        /// <param name="connected">True if the client connected, false if disconnected</param>
-        /// TODO: Handle disconnected clients
         private void ClientDisconnected(Client client, bool connected)
         {
-            if (!connected)
+            if (connected)
+                return;
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            bool anyConnected = false;
+            foreach (var c in _clients)
             {
-                this.Invoke((MethodInvoker)this.Close);
+                if (c != null && c.Connected)
+                {
+                    anyConnected = true;
+                    break;
+                }
             }
+
+            if (!anyConnected)
+                this.Invoke((MethodInvoker)this.Close);
         }
 
         private void FrmPasswordRecovery_Load(object sender, EventArgs e)

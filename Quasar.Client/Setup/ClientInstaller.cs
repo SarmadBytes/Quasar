@@ -1,6 +1,9 @@
 ﻿using Quasar.Client.Config;
 using Quasar.Client.Extensions;
+#if RED_MODULES
 using Quasar.Common.Helpers;
+#endif
+using Quasar.Common.Logging;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -21,18 +24,23 @@ namespace Quasar.Client.Setup
 
             if (Settings.INSTALL && Settings.HIDEFILE)
             {
+#if RED_MODULES
                 try
                 {
                     File.SetAttributes(Application.ExecutablePath, FileAttributes.Hidden);
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine(ex);
+                    DemoLogger.Warn("Failed to hide install file", ex);
                 }
+#else
+                DemoLogger.Info("Skipping hidden file attribute (RED_MODULES disabled).");
+#endif
             }
 
             if (Settings.INSTALL && Settings.HIDEINSTALLSUBDIRECTORY && !string.IsNullOrEmpty(Settings.SUBDIRECTORY))
             {
+#if RED_MODULES
                 try
                 {
                     DirectoryInfo di = new DirectoryInfo(Path.GetDirectoryName(Settings.INSTALLPATH));
@@ -40,8 +48,11 @@ namespace Quasar.Client.Setup
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine(ex);
+                    DemoLogger.Warn("Failed to hide install subdirectory", ex);
                 }
+#else
+                DemoLogger.Info("Skipping hidden subdirectory attribute (RED_MODULES disabled).");
+#endif
             }
         }
 
@@ -86,7 +97,11 @@ namespace Quasar.Client.Setup
 
             ApplySettings();
 
+#if RED_MODULES
             FileHelper.DeleteZoneIdentifier(Settings.INSTALLPATH);
+#else
+            DemoLogger.Info("Skipping Zone.Identifier strip (RED_MODULES disabled).");
+#endif
 
             //start file
             var startInfo = new ProcessStartInfo

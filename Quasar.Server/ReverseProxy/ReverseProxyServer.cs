@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using Quasar.Common.Logging;
 using Quasar.Server.Networking;
 
 namespace Quasar.Server.ReverseProxy
@@ -83,17 +84,18 @@ namespace Quasar.Server.ReverseProxy
                     _clientIndex++;
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                DemoLogger.Warn("Reverse proxy accept failed", ex);
             }
 
             try
             {
                 this._socket.BeginAccept(AsyncAccept, null);
             }
-            catch
+            catch (Exception ex)
             {
-                /* Server stopped listening */
+                DemoLogger.Info("Reverse proxy listener stopped: " + ex.Message);
             }
         }
 

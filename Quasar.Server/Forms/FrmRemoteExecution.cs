@@ -15,6 +15,7 @@ namespace Quasar.Server.Forms
     {
         private class RemoteExecutionMessageHandler
         {
+            public Client Client;
             public FileManagerHandler FileHandler;
             public TaskManagerHandler TaskHandler;
         }
@@ -45,6 +46,7 @@ namespace Quasar.Server.Forms
             {
                 var remoteExecutionMessageHandler = new RemoteExecutionMessageHandler
                 {
+                    Client = client,
                     FileHandler = new FileManagerHandler(client), TaskHandler = new TaskManagerHandler(client)
                 };
 
@@ -65,7 +67,7 @@ namespace Quasar.Server.Forms
         /// </summary>
         private void RegisterMessageHandler(RemoteExecutionMessageHandler remoteExecutionMessageHandler)
         {
-            // TODO handle disconnects
+            remoteExecutionMessageHandler.Client.ClientState += ClientDisconnected;
             remoteExecutionMessageHandler.TaskHandler.ProcessActionPerformed += ProcessActionPerformed;
             remoteExecutionMessageHandler.FileHandler.ProgressChanged += SetStatusMessage;
             remoteExecutionMessageHandler.FileHandler.FileTransferUpdated += FileTransferUpdated;
@@ -78,11 +80,28 @@ namespace Quasar.Server.Forms
         /// </summary>
         private void UnregisterMessageHandler(RemoteExecutionMessageHandler remoteExecutionMessageHandler)
         {
+            remoteExecutionMessageHandler.Client.ClientState -= ClientDisconnected;
             MessageHandler.Unregister(remoteExecutionMessageHandler.TaskHandler);
             MessageHandler.Unregister(remoteExecutionMessageHandler.FileHandler);
             remoteExecutionMessageHandler.FileHandler.ProgressChanged -= SetStatusMessage;
             remoteExecutionMessageHandler.FileHandler.FileTransferUpdated -= FileTransferUpdated;
             remoteExecutionMessageHandler.TaskHandler.ProcessActionPerformed -= ProcessActionPerformed;
+        }
+
+        private void ClientDisconnected(Client client, bool connected)
+        {
+            if (connected || IsDisposed || !IsHandleCreated)
+                return;
+
+            this.BeginInvoke((MethodInvoker)delegate
+            {
+                for (var i = 0; i < lstTransfers.Items.Count; i++)
+                {
+                    var handler = (RemoteExecutionMessageHandler)lstTransfers.Items[i].Tag;
+                    if (handler.Client == client)
+                        lstTransfers.Items[i].SubItems[(int)TransferColumn.Status].Text = "Disconnected";
+                }
+            });
         }
 
         private void FrmRemoteExecution_Load(object sender, EventArgs e)

@@ -167,6 +167,9 @@ ClientBin/
 *.dbmdl
 *.dbproj.schemaview
 *.pfx
+*.p12
+quasar.p12
+settings.xml
 *.publishsettings
 node_modules/
 orleans.codegen.cs

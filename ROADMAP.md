@@ -1,5 +1,7 @@
 # Quasar Roadmap
 
+Conference PoC work is tracked in [Plan.md](Plan.md). The items below are the original upstream roadmap.
+
 ## Web API
 A web API (e.g. REST-like) allows to interact with the clients in more flexible ways and can be used to build a web interface for Quasar.
 

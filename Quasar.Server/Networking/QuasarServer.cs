@@ -126,7 +126,7 @@ namespace Quasar.Server.Networking
 
         private bool IdentifyClient(Client client, ClientIdentification packet)
         {
-            if (packet.Id.Length != 64)
+            if (!HandshakeRules.IsValidClientId(packet.Id))
                 return false;
 
             client.Value.Version = packet.Version;

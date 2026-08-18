@@ -47,6 +47,8 @@
             this.txtNoIPHost = new System.Windows.Forms.TextBox();
             this.chkShowPassword = new System.Windows.Forms.CheckBox();
             this.chkIPv6Support = new System.Windows.Forms.CheckBox();
+            this.lblListenAddress = new System.Windows.Forms.Label();
+            this.txtListenAddress = new System.Windows.Forms.TextBox();
             ((System.ComponentModel.ISupportInitialize)(this.ncPort)).BeginInit();
             this.SuspendLayout();
             // 
@@ -238,11 +240,29 @@
             this.chkIPv6Support.Text = "Enable IPv6 support";
             this.chkIPv6Support.UseVisualStyleBackColor = true;
             // 
+            // lblListenAddress
+            // 
+            this.lblListenAddress.AutoSize = true;
+            this.lblListenAddress.Location = new System.Drawing.Point(12, 277);
+            this.lblListenAddress.Name = "lblListenAddress";
+            this.lblListenAddress.Size = new System.Drawing.Size(78, 13);
+            this.lblListenAddress.TabIndex = 20;
+            this.lblListenAddress.Text = "Bind address:";
+            // 
+            // txtListenAddress
+            // 
+            this.txtListenAddress.Location = new System.Drawing.Point(111, 274);
+            this.txtListenAddress.Name = "txtListenAddress";
+            this.txtListenAddress.Size = new System.Drawing.Size(190, 22);
+            this.txtListenAddress.TabIndex = 21;
+            // 
             // FrmSettings
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             this.ClientSize = new System.Drawing.Size(314, 333);
+            this.Controls.Add(this.txtListenAddress);
+            this.Controls.Add(this.lblListenAddress);
             this.Controls.Add(this.chkIPv6Support);
             this.Controls.Add(this.chkShowPassword);
             this.Controls.Add(this.txtNoIPHost);
@@ -296,5 +316,7 @@
         private System.Windows.Forms.TextBox txtNoIPHost;
         private System.Windows.Forms.CheckBox chkShowPassword;
         private System.Windows.Forms.CheckBox chkIPv6Support;
+        private System.Windows.Forms.Label lblListenAddress;
+        private System.Windows.Forms.TextBox txtListenAddress;
     }
 }

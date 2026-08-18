@@ -1,12 +1,12 @@
 # Quasar
 
-[![Build status](https://ci.appveyor.com/api/projects/status/5857hfy6r1ltb5f2?svg=true)](https://ci.appveyor.com/project/MaxXor/quasar)
-[![Downloads](https://img.shields.io/github/downloads/quasar/Quasar/total.svg)](https://github.com/quasar/Quasar/releases)
 [![License](https://img.shields.io/github/license/quasar/Quasar.svg)](LICENSE)
 
-**Free, Open-Source Remote Administration Tool for Windows**
+**Conference / lab PoC fork of Quasar** — a Windows remote-administration tool used here as an **authorized demonstration and training appliance**, not as a stealth RAT.
 
-Quasar is a fast and light-weight remote administration tool coded in C#. The usage ranges from user support through day-to-day administrative work to employee monitoring. Providing high stability and an easy-to-use user interface, Quasar is the perfect remote administration solution for you.
+This tree is based on upstream Quasar **1.4.0** (MaxXor) plus conference-oriented hardening: attended-by-default, consent prompts, public-demo builder preset, net472, GitHub Actions, a stable protobuf type map, and protocol docs.
+
+**Authorized lab and conference use only.** Do not connect to machines you do not own. See [docs/CONFERENCE_USE.md](docs/CONFERENCE_USE.md) and [Plan.md](Plan.md).
 
 ## Screenshots
 
@@ -16,63 +16,65 @@ Quasar is a fast and light-weight remote administration tool coded in C#. The us
 
 ![remote-files](Images/remote-files.png)
 
-## Features
-* TCP network stream (IPv4 & IPv6 support)
-* Fast network serialization (Protocol Buffers)
-* Compressed (QuickLZ) & Encrypted (TLS) communication
-* UPnP Support
-* Task Manager
-* File Manager
-* Startup Manager
-* Remote Desktop
-* Remote Shell
-* Remote Execution
-* System Information
-* Registry Editor
-* System Power Commands (Restart, Shutdown, Standby)
-* Keylogger (Unicode Support)
-* Reverse Proxy (SOCKS5)
-* Password Recovery (Common Browsers and FTP Clients)
-* ... and many more!
+## What this PoC demonstrates
 
-## Download
-* [Latest stable release](https://github.com/quasar/Quasar/releases) (recommended)
-* [Latest development snapshot](https://ci.appveyor.com/project/MaxXor/quasar)
+* TCP + **TLS 1.2** (IPv4 and IPv6)
+* Length-prefixed **protobuf-net** messages (no QuickLZ; README in upstream was stale)
+* Remote desktop (JPEG frames), file manager, remote shell, registry, task manager
+* Attended tray icon and **consent** before desktop / shell / files
+* Reverse proxy (SOCKS5) — **unauthenticated**; keep it off conference Wi-Fi
+
+Closed-workshop modules (keylogger, credential recovery, stealth install) are **off and not compiled** unless you set `EnableRedModules=true`. Do not expand them.
+
+Webcam UI from older Quasar is not in this tree (`DoWebcamStop` is an unused leftover).
 
 ## Supported runtimes and operating systems
-* .NET Framework 4.5.2 or higher
-* Supported operating systems (32- and 64-bit)
-  * Windows 10
-  * Windows Server 2019
-  * Windows Server 2016
-  * Windows 8/8.1
-  * Windows Server 2012
-  * Windows 7
-  * Windows Server 2008
-  * Windows Vista
-* For older systems please use [Quasar version 1.3.0](https://github.com/quasar/Quasar/releases/tag/v1.3.0.0)
+
+* **.NET Framework 4.7.2** (Visual Studio 2022 / 2026 with .NET desktop development)
+* Windows 10 / 11 and current Windows Server (32- and 64-bit)
+* Older clients: [upstream v1.3.0](https://github.com/quasar/Quasar/releases/tag/v1.3.0.0)
 
 ## Compiling
-Open the project `Quasar.sln` in Visual Studio 2019+ with installed .NET desktop development features and [restore the NuGET packages](https://docs.microsoft.com/en-us/nuget/consume-packages/package-restore). Once all packages are installed the project can be compiled as usual by clicking `Build` at the top or by pressing `F6`. The resulting executables can be found in the `Bin` directory. See below which build configuration to choose from.
+
+Open `Quasar.sln` in Visual Studio 2022+ **or**:
+
+```bat
+dotnet restore Quasar.sln
+dotnet build Quasar.sln -c Debug
+dotnet test Quasar.Common.Tests\Quasar.Common.Tests.csproj -c Debug
+```
+
+Restore NuGet packages if you use the IDE. Output is under `bin\`. CI is GitHub Actions (`.github/workflows/build.yml`).
 
 ## Building a client
-| Build configuration         | Usage scenario | Description
-| ----------------------------|----------------|--------------
-| Debug configuration         | Testing        | The pre-defined [Settings.cs](/Quasar.Client/Config/Settings.cs) will be used, so edit this file before compiling the client. You can execute the client directly with the specified settings.
-| Release configuration       | Production     | Start `Quasar.exe` and use the client builder.
 
-## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md)
+| Build configuration | Usage | Description |
+| ------------------- | ----- | ----------- |
+| Debug | Laptop / localhost talk | Uses [Settings.cs](Quasar.Client/Config/Settings.cs) (`localhost:4782`, attended). Run `Client.exe` directly. |
+| Release | Lab VMs | Start `Quasar.exe` and use the client builder. Click **Conference PoC preset** unless you are in a closed workshop. |
 
-## Roadmap
-See [ROADMAP.md](ROADMAP.md)
+Release clients are IL-patched by the builder (`client.bin`). Protect `quasar.p12` with a password; the file is gitignored.
+
+Closed workshop only:
+
+```bat
+msbuild Quasar.Client\Quasar.Client.csproj /p:Configuration=Release /p:EnableRedModules=true
+```
 
 ## Documentation
-See the [wiki](https://github.com/quasar/Quasar/wiki) for usage instructions and other documentation.
+
+* [Plan.md](Plan.md) — modernization phases
+* [docs/CONFERENCE_USE.md](docs/CONFERENCE_USE.md) — stage rules and happy path
+* [docs/PROTOCOL.md](docs/PROTOCOL.md) — TLS, framing, handshake, message catalog
+* [ROADMAP.md](ROADMAP.md) — upstream ideas (web UI, net8, CLI) not all implemented
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Prefer small, reviewable changes.
 
 ## License
+
 Quasar is distributed under the [MIT License](LICENSE).  
 Third-party licenses are located [here](Licenses).
 
-## Thank you!
-I really appreciate all kinds of feedback and contributions. Thanks for using and supporting Quasar!
+Upstream: [github.com/quasar/Quasar](https://github.com/quasar/Quasar).

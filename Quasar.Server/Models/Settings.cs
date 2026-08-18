@@ -1,4 +1,7 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Forms;
 using System.Xml;
 using System.Xml.XPath;
@@ -10,6 +13,47 @@ namespace Quasar.Server.Models
         private static readonly string SettingsPath = Path.Combine(Application.StartupPath, "settings.xml");
 
         public static readonly string CertificatePath = Path.Combine(Application.StartupPath, "quasar.p12");
+
+        public static string ListenAddress
+        {
+            get
+            {
+                return ReadValueSafe("ListenAddress", "");
+            }
+            set
+            {
+                WriteValue("ListenAddress", value ?? "");
+            }
+        }
+
+        public static string CertificatePassword
+        {
+            get
+            {
+                var protectedValue = ReadValueSafe("CertificatePasswordProtected");
+                if (string.IsNullOrEmpty(protectedValue))
+                    return "";
+                try
+                {
+                    var bytes = ProtectedData.Unprotect(Convert.FromBase64String(protectedValue), null, DataProtectionScope.CurrentUser);
+                    return Encoding.UTF8.GetString(bytes);
+                }
+                catch
+                {
+                    return "";
+                }
+            }
+            set
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    WriteValue("CertificatePasswordProtected", "");
+                    return;
+                }
+                var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser);
+                WriteValue("CertificatePasswordProtected", Convert.ToBase64String(bytes));
+            }
+        }
 
         public static ushort ListenPort
         {
@@ -217,8 +261,9 @@ namespace Quasar.Server.Models
                 oldNode.InnerText = pstrValueToWrite;
                 doc.Save(SettingsPath);
             }
-            catch
+            catch (Exception ex)
             {
+                Quasar.Common.Logging.DemoLogger.Warn("Failed to write settings.xml", ex);
             }
         }
     }

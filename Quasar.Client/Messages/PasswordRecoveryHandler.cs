@@ -1,12 +1,16 @@
-﻿using Quasar.Client.Recovery;
+﻿#if RED_MODULES
+using Quasar.Client.Recovery;
 using Quasar.Client.Recovery.Browsers;
 using Quasar.Client.Recovery.FtpClients;
+#endif
 using Quasar.Common.Messages;
 using Quasar.Common.Models;
 using Quasar.Common.Networking;
+#if RED_MODULES
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
+#endif
+using System.Collections.Generic;
 
 namespace Quasar.Client.Messages
 {
@@ -28,6 +32,7 @@ namespace Quasar.Client.Messages
 
         private void Execute(ISender client, GetPasswords message)
         {
+#if RED_MODULES
             List<RecoveredAccount> recovered = new List<RecoveredAccount>();
 
             var passReaders = new IAccountReader[]
@@ -57,6 +62,9 @@ namespace Quasar.Client.Messages
             }
 
             client.Send(new GetPasswordsResponse { RecoveredAccounts = recovered });
+#else
+            client.Send(new GetPasswordsResponse { RecoveredAccounts = new List<RecoveredAccount>() });
+#endif
         }
     }
 }

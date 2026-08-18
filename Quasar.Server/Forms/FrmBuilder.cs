@@ -1,5 +1,6 @@
 ﻿using Quasar.Common.DNS;
 using Quasar.Common.Helpers;
+using Quasar.Common.Logging;
 using Quasar.Server.Build;
 using Quasar.Server.Models;
 using System;
@@ -104,11 +105,51 @@ namespace Quasar.Server.Forms
 
             numericUpDownPort.Value = Settings.ListenPort;
 
+            var btnConferencePreset = new Button
+            {
+                Name = "btnConferencePreset",
+                Text = "Conference PoC preset",
+                AutoSize = true,
+                Location = new Point(Math.Max(12, btnBuild.Left - 160), btnBuild.Top),
+                TabIndex = 0
+            };
+            btnConferencePreset.Click += btnConferencePreset_Click;
+            Controls.Add(btnConferencePreset);
+            btnConferencePreset.BringToFront();
+
             UpdateInstallationControlStates();
             UpdateStartupControlStates();
             UpdateAssemblyControlStates();
             UpdateIconControlStates();
             UpdateKeyloggerControlStates();
+        }
+
+        private void btnConferencePreset_Click(object sender, EventArgs e)
+        {
+            HasChanged();
+            _hosts.Clear();
+            _hosts.Add(new Host { Hostname = "127.0.0.1", Port = Settings.ListenPort });
+            txtHost.Text = "";
+            txtTag.Text = "ConferencePoC";
+            numericUpDownDelay.Value = 3000;
+            txtMutex.Text = Guid.NewGuid().ToString();
+            chkUnattendedMode.Checked = false;
+            chkInstall.Checked = false;
+            chkHide.Checked = false;
+            chkHideSubDirectory.Checked = false;
+            chkStartup.Checked = false;
+            chkKeylogger.Checked = false;
+            chkHideLogDirectory.Checked = false;
+            txtLogDirectoryName.Text = "Logs";
+            UpdateInstallationControlStates();
+            UpdateStartupControlStates();
+            UpdateKeyloggerControlStates();
+            MessageBox.Show(this,
+                "Loaded the public conference profile: attended, no install/startup/stealth/keylogger, host 127.0.0.1.\n\n" +
+                "Change the host to your lab IP if the client runs on another VM.\nSee docs/CONFERENCE_USE.md.",
+                "Conference PoC preset",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
         }
 
         private void FrmBuilder_FormClosing(object sender, FormClosingEventArgs e)
@@ -351,6 +392,26 @@ namespace Quasar.Server.Forms
                 return;
             }
 
+            if (options.Keylogger || options.Install || options.Startup || options.HideFile ||
+                options.HideInstallSubdirectory || options.HideLogDirectory || options.UnattendedMode)
+            {
+                if (MessageBox.Show(this,
+                        "This client enables install, persistence, stealth, keylogger, or unattended mode.\n\n" +
+                        "Those options are for closed workshops only, not public conference demos.\n\nContinue anyway?",
+                        "Not a Conference PoC profile",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+            }
+
+            if (string.IsNullOrEmpty(Settings.CertificatePassword))
+            {
+                if (MessageBox.Show(this,
+                        "No PKCS#12 password is stored. Conference PoC builds should use a password-protected quasar.p12.\n\nContinue anyway?",
+                        "Certificate password",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+            }
+
             SetBuildState(false);
             
             Thread t = new Thread(BuildClient);
@@ -367,8 +428,9 @@ namespace Quasar.Server.Forms
                     btnBuild.Enabled = state;
                 });
             }
-            catch (InvalidOperationException)
+            catch (Exception ex)
             {
+                DemoLogger.Error("Build UI invoke failed", ex);
             }
         }
 

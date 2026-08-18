@@ -1,4 +1,5 @@
-﻿using Gma.System.MouseKeyHook;
+﻿using Quasar.Common.Logging;
+using Gma.System.MouseKeyHook;
 using Quasar.Common.Enums;
 using Quasar.Common.Helpers;
 using Quasar.Common.Messages;
@@ -247,7 +248,21 @@ namespace Quasar.Server.Forms
         /// <param name="bmp">The new desktop image to draw.</param>
         private void UpdateImage(object sender, Bitmap bmp)
         {
-            picDesktop.UpdateImage(bmp, false);
+            if (IsDisposed || !IsHandleCreated || WindowState == FormWindowState.Minimized)
+            {
+                bmp?.Dispose();
+                return;
+            }
+
+            try
+            {
+                picDesktop.UpdateImage(bmp, false);
+            }
+            catch (Exception ex)
+            {
+                DemoLogger.Warn("Remote desktop frame update failed", ex);
+                bmp?.Dispose();
+            }
         }
 
         private void FrmRemoteDesktop_Load(object sender, EventArgs e)

@@ -5,10 +5,10 @@ using Quasar.Client.IpGeoLocation;
 using Quasar.Client.User;
 using Quasar.Common.DNS;
 using Quasar.Common.Helpers;
+using Quasar.Common.Logging;
 using Quasar.Common.Messages;
 using Quasar.Common.Utilities;
 using System;
-using System.Diagnostics;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 
@@ -42,6 +42,11 @@ namespace Quasar.Client.Networking
         private readonly CancellationToken _token;
 
         /// <summary>
+        /// Raised with a short status string for tray/demo UX (connecting, reconnecting, etc.).
+        /// </summary>
+        public event Action<string> ConnectionStatusChanged;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="QuasarClient"/> class.
         /// </summary>
         /// <param name="hostsManager">The hosts manager which contains the available hosts to connect to.</param>
@@ -63,13 +68,13 @@ namespace Quasar.Client.Networking
         /// </summary>
         public void ConnectLoop()
         {
-            // TODO: do not re-use object
             while (!_token.IsCancellationRequested)
             {
                 if (!Connected)
                 {
                     Host host = _hosts.GetNextHost();
-
+                    RaiseStatus("Connecting " + host.Hostname + ":" + host.Port);
+                    DemoLogger.Info("Connecting to " + host.Hostname + ":" + host.Port);
                     base.Connect(host.IpAddress, host.Port);
                 }
 
@@ -84,7 +89,22 @@ namespace Quasar.Client.Networking
                     return;
                 }
 
-                Thread.Sleep(Settings.RECONNECTDELAY + _random.Next(250, 750));
+                int delay = Settings.RECONNECTDELAY + _random.Next(250, 750);
+                RaiseStatus("Reconnecting in " + delay + " ms");
+                DemoLogger.Info("Disconnected; reconnecting in " + delay + " ms");
+                Thread.Sleep(delay);
+            }
+        }
+
+        private void RaiseStatus(string status)
+        {
+            try
+            {
+                ConnectionStatusChanged?.Invoke(status);
+            }
+            catch (Exception ex)
+            {
+                DemoLogger.Warn("Connection status callback failed", ex);
             }
         }
 
@@ -105,7 +125,7 @@ namespace Quasar.Client.Networking
 
         private void OnClientFail(Client client, Exception ex)
         {
-            Debug.WriteLine("Client Fail - Exception Message: " + ex.Message);
+            DemoLogger.Error("Client Fail - Exception Message: " + ex.Message, ex);
             client.Disconnect();
         }
 

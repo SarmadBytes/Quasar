@@ -1,6 +1,11 @@
+# AppVeyor is retired for this fork.
+# Use GitHub Actions: .github/workflows/build.yml
+#
+# If you still run AppVeyor, VS2022 + nuget restore + msbuild Quasar.sln.
+
 version: BUILD{build}
 
-image: Visual Studio 2019
+image: Visual Studio 2022
 shallow_clone: true
 
 configuration:
